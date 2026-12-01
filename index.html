@@ -15,11 +15,60 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0F0F0F">
 <style>
-html,body{margin:0;height:100%;background:#0F0F0F}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#0F0F0F}
+html,body{margin:0;height:100%;background:#0F0F0F;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#0F0F0F}
+#cam{position:fixed;inset:0;background:#000;z-index:9;color:#fff;display:none}
+#cam.on{display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ct{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:rgba(18,21,27,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 13px;display:flex;align-items:center;gap:10px;font-size:13px}
+#ct .pi{flex:1;min-width:0}#ct b{display:block;font-size:14px}#ct .sub{color:#9ca3af}#ct .miss{color:#f87171}
+.qb{background:#3b82f6;border-radius:9px;min-width:34px;text-align:center;padding:4px 9px;font-size:15px;font-weight:700}
+#cx{position:absolute;left:12%;right:12%;top:35%;height:21%;border:2.5px solid rgba(59,130,246,.95);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+#cb{position:absolute;left:0;right:0;top:45%;text-align:center}
+#cb span{background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.2);font-size:18px;font-weight:600;letter-spacing:1px;padding:4px 12px;border-radius:9px}
+#cs{position:absolute;left:0;right:0;bottom:0;background:rgba(18,21,27,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.12);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));text-align:center}
+#cs .ttl{font-size:16px;font-weight:700}#cs .hint{font-size:12px;color:#9ca3af;margin:3px 0 10px}
+#cs .rw{display:flex;align-items:center;justify-content:space-between}
+#cs .rw button{background:none;border:0;color:#60a5fa;font-size:15px;font-weight:600;width:60px;padding:6px 0}
+#shot{width:64px!important;height:64px;border-radius:50%;background:#fff!important;border:4px solid #3b82f6!important;box-shadow:inset 0 0 0 4px #12151b,inset 0 0 0 40px #fff;padding:0!important}
+#shot:active{transform:scale(.92)}
+#cm{width:100%;box-sizing:border-box;margin-top:12px;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:16px;padding:8px 12px}
 </style>
 </head>
 <body>
-<iframe src="https://script.google.com/macros/s/AKfycbyWkTsQDqDgqcXfyeqtvSn2qs5u8jvtlM7LpMpSIv0OcMJBwv8cktHAVCeTieJjKal7GQ/exec" title="PIECE PEACE STUDIO" allow="camera; clipboard-write"></iframe>
+<iframe id="app" src="https://script.google.com/macros/s/AKfycbyWkTsQDqDgqcXfyeqtvSn2qs5u8jvtlM7LpMpSIv0OcMJBwv8cktHAVCeTieJjKal7GQ/exec" title="PIECE PEACE STUDIO" allow="camera; clipboard-write"></iframe>
+<div id="cam"><video id="cv" playsinline muted></video><div id="ct"></div><div id="cx"></div><div id="cb"></div>
+<div id="cs"><div class="ttl">바코드 스캔</div><div class="hint" id="ch">바코드를 사각형 안에 맞추고 가운데 버튼을 누르면 수량이 올라갑니다</div>
+<div class="rw"><button id="cc">닫기</button><button id="shot" aria-label="수량 올리기"></button><button id="cd">완료</button></div>
+<input id="cm" inputmode="numeric" placeholder="인식이 안 되면 바코드 번호 입력 후 Enter"></div></div>
+<script>
+(function(){
+const $=q=>document.querySelector(q),okOrigin=o=>/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o);
+let src=null,org='*',st=null,timer=null,det=null,busy=false,last='',lastAt=0;
+const send=m=>{try{src&&src.postMessage(Object.assign({pps:1},m),org)}catch(e){}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function info(d){d=d||{};$('#cb').innerHTML=d.code?'<span>'+esc(d.code)+'</span>':'';
+ $('#ct').innerHTML=d.state==='ok'?'<div class="pi"><b>'+esc(d.name)+'</b><div class="sub">'+esc(d.sub)+'</div></div><span class="qb">'+esc(d.qty)+'</span>'
+ :d.state==='miss'?'<div class="pi"><b class="miss">조사 리스트에 없는 상품</b><div class="sub">'+esc(d.code)+'</div></div>'
+ :'<div class="pi"><b>바코드를 비춰주세요</b><div class="sub">인식되면 상품 정보와 수량이 표시됩니다</div></div>';
+ if(d.msg)$('#ch').textContent=d.msg}
+function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function loop(){const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';
+ if(det){const r=await det.detect(v);if(r[0])val=r[0].rawValue}
+ else if(window.ZXing){const c=loop.c||(loop.c=document.createElement('canvas')),w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),chh=Math.round(h*.35);c.width=cw;c.height=chh;c.getContext('2d').drawImage(v,(w-cw)/2,(h-chh)/2,cw,chh,0,0,cw,chh);
+  try{val=new ZXing.MultiFormatReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){}}
+ if(val&&(val!==last||Date.now()-lastAt>1500)){last=val;lastAt=Date.now();send({t:'cam-code',code:val})}}catch(e){}busy=false}
+async function start(){$('#cam').classList.add('on');info();$('#ch').textContent='바코드를 사각형 안에 맞추고 가운데 버튼을 누르면 수량이 올라갑니다';
+ try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=$('#cv');v.srcObject=st;await v.play();
+  if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
+  if(!det){try{await zx()}catch(e){$('#ch').textContent='바코드 인식 기능을 불러오지 못했어요. 인터넷 연결을 확인하거나 아래에 바코드 번호를 입력하세요';return}}clearInterval(timer);timer=setInterval(loop,250)}
+ catch(e){$('#ch').textContent='카메라를 켤 수 없습니다('+(e.name||'오류')+'). 설정에서 카메라 권한을 허용하거나 아래에 바코드 번호를 입력하세요'}}
+function stop(){clearInterval(timer);timer=null;try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;$('#cam').classList.remove('on');send({t:'cam-close'})}
+addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;src=e.source;org=e.origin;
+ if(d.t==='hello')send({t:'hello-ack'});else if(d.t==='cam-open'){start();if(d.info)info(d.info)}else if(d.t==='cam-info')info(d.info)});
+$('#cc').onclick=stop;$('#cd').onclick=stop;$('#shot').onclick=()=>send({t:'cam-hit'});
+$('#cm').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();e.target.value='';if(v)send({t:'cam-code',code:v})}});
+})();
+</script>
 </body>
 </html>
