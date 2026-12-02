@@ -28,6 +28,10 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 #cx i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
 #cx i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 12px}
 #cx i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 12px 0}
+#cxc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);padding:7px 14px;border-radius:10px;background:rgba(233,236,240,.9);color:#1C1C1E;box-shadow:0 2px 10px rgba(0,0,0,.25);font:600 19px/1 Archivo,ui-monospace,monospace;letter-spacing:.08em;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s;pointer-events:none;font-variant-numeric:tabular-nums;z-index:2}
+#cxc.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#cxc.miss{background:rgba(250,69,21,.9);color:#fff}
+#hpt{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-9px;top:-9px}
 #cx b{position:absolute;left:10px;right:10px;height:2px;background:#FA4515;box-shadow:0 0 12px #FA4515;animation:mv 1.8s ease-in-out infinite alternate}
 @keyframes mv{from{top:12%}to{top:88%}}
 #top{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center}
@@ -65,7 +69,7 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 </head>
 <body>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbyWkTsQDqDgqcXfyeqtvSn2qs5u8jvtlM7LpMpSIv0OcMJBwv8cktHAVCeTieJjKal7GQ/exec" title="PIECE PEACE STUDIO" allow="camera; clipboard-write"></iframe>
-<div id="cam" role="dialog" aria-label="바코드 스캔"><video id="cv" playsinline muted></video><div id="cx" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><div id="fl"></div>
+<div id="cam" role="dialog" aria-label="바코드 스캔"><video id="cv" playsinline muted></video><div id="cx" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><span id="cxc"></span></div><label id="hpt" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label><div id="fl"></div>
 <div id="top"><span id="pg"></span><button id="cc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>닫기</button></div>
 <div id="ct" class="empty" aria-live="polite"></div>
 <div id="rc" hidden></div>
@@ -76,6 +80,7 @@ const $=q=>document.querySelector(q),okOrigin=o=>/\.googleusercontent\.com$|^htt
 let src=null,org='*',st=null,timer=null,det=null,busy=false,last='',lastAt=0,cur={},pend=0,recent=[],hist=false;
 const send=m=>{try{src&&src.postMessage(Object.assign({pps:1},m),org)}catch(e){}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tap=()=>{try{if(navigator.vibrate){navigator.vibrate(18);return}}catch(e){}try{document.getElementById('hpt').click()}catch(e){}};
 const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 function fx(color,pattern){const c=$('#ct'),f=$('#fl');c.classList.remove('sh');void c.offsetWidth;c.classList.add('sh');f.style.background=color;f.classList.remove('go');void f.offsetWidth;f.classList.add('go');vib(pattern)}
 function info(d){d=d||{};const prev=cur;cur=d;const c=$('#ct');
@@ -86,6 +91,7 @@ function info(d){d=d||{};const prev=cur;cur=d;const c=$('#ct');
   c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ 재고 '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+(done?'재고 수량과 같아요':over?'수량 초과 주의':'세는 중')+'</span></div>'}
  else if(d.state==='miss'){c.className='miss';c.innerHTML='<div class="no">Not in list · '+esc(d.code)+'</div><div class="nm">조사 리스트에 없는 상품</div><div class="sb">다른 상품의 바코드인지 확인해 주세요</div>'}
  else{c.className='empty';c.innerHTML='<div class="no">Ready</div><div class="nm" style="color:#C9CBCF">스캔한 상품이 여기에 보여요</div><div class="sb">'+(d.left?'남은 상품 '+esc(d.left)+'개'+(d.leftName?' · '+esc(d.leftName)+(d.left>1?' 외 '+(d.left-1):''):''):(d.total?'모든 상품을 셌어요':''))+(d.msg?'<br>'+esc(d.msg):'')+'</div>'}
+ const cx=$('#cxc');if(d.code&&(d.state==='ok'||d.state==='miss')){cx.textContent=d.code;cx.className='on'+(d.state==='miss'?' miss':'')}else cx.className='';
  $('#shot').setAttribute('aria-disabled',d.state==='ok'?'false':'true');
  if(pend){pend=0;
   if(d.state==='ok'&&prev&&prev.code===d.code&&d.qty>(prev.qty||0)){recent.unshift([d.name,d.qty]);recent=recent.slice(0,3);drawRecent();
@@ -110,7 +116,7 @@ addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true
 addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;src=e.source;org=e.origin;
  if(d.t==='hello')send({t:'hello-ack'});else if(d.t==='cam-open'){start();if(d.info)info(d.info)}else if(d.t==='cam-info')info(d.info)});
 $('#cc').onclick=()=>stop();
-$('#shot').onclick=()=>{if(cur.state!=='ok'){fx('#FA4515',[60,40,60]);return}pend=1;send({t:'cam-hit'})};
+$('#shot').onclick=()=>{tap();if(cur.state!=='ok'){fx('#FA4515',[60,40,60]);return}pend=1;send({t:'cam-hit'})};
 })();
 </script>
 </body>
