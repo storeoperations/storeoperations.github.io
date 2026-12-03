@@ -82,6 +82,10 @@ const send=m=>{try{src&&src.postMessage(Object.assign({pps:1},m),org)}catch(e){}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tap=()=>{try{if(navigator.vibrate){navigator.vibrate(18);return}}catch(e){}try{document.getElementById('hpt').click()}catch(e){}};
 const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+let AC=null;const actx=()=>{try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
+const tone=(seq,vol)=>{const c=actx();if(!c)return;let t=c.currentTime+.01;seq.forEach(([f,d,gap])=>{try{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.06,t+.005);g.gain.setValueAtTime(vol||.06,t+d-.012);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}t+=d+(gap||0)})};
+const SND={scan:()=>tone([[2700,.07]],.05),add:()=>tone([[1400,.05]],.05),full:()=>tone([[1400,.06,.04],[1900,.09]],.05),bad:()=>tone([[300,.11,.05],[300,.11]],.07)};
+['pointerdown','touchstart'].forEach(ev=>addEventListener(ev,()=>actx(),{passive:true,capture:true}));
 function fx(color,pattern){const c=$('#ct'),f=$('#fl');c.classList.remove('sh');void c.offsetWidth;c.classList.add('sh');f.style.background=color;f.classList.remove('go');void f.offsetWidth;f.classList.add('go');vib(pattern)}
 function info(d){d=d||{};const prev=cur;cur=d;const c=$('#ct');
  if(d.total!=null)$('#pg').innerHTML='실사 <b>'+esc(d.done)+'</b> / '+esc(d.total);
@@ -91,12 +95,13 @@ function info(d){d=d||{};const prev=cur;cur=d;const c=$('#ct');
   c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ 재고 '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+(done?'재고 수량과 같아요':over?'수량 초과 주의':'세는 중')+'</span></div>'}
  else if(d.state==='miss'){c.className='miss';c.innerHTML='<div class="no">Not in list · '+esc(d.code)+'</div><div class="nm">조사 리스트에 없는 상품</div><div class="sb">다른 상품의 바코드인지 확인해 주세요</div>'}
  else{c.className='empty';c.innerHTML='<div class="no">Ready</div><div class="nm" style="color:#C9CBCF">스캔한 상품이 여기에 보여요</div><div class="sb">'+(d.left?'남은 상품 '+esc(d.left)+'개'+(d.leftName?' · '+esc(d.leftName)+(d.left>1?' 외 '+(d.left-1):''):''):(d.total?'모든 상품을 셌어요':''))+(d.msg?'<br>'+esc(d.msg):'')+'</div>'}
+ if(!pend&&d.code&&(d.state==='ok'||d.state==='miss')&&(prev.code!==d.code||prev.state!==d.state)){d.state==='ok'?SND.scan():SND.bad()}
  const cx=$('#cxc');if(d.code&&(d.state==='ok'||d.state==='miss')){cx.textContent=d.code;cx.className='on'+(d.state==='miss'?' miss':'')}else cx.className='';
  $('#shot').setAttribute('aria-disabled',d.state==='ok'?'false':'true');
  if(pend){pend=0;
   if(d.state==='ok'&&prev&&prev.code===d.code&&d.qty>(prev.qty||0)){recent.unshift([d.name,d.qty]);recent=recent.slice(0,3);drawRecent();
-   if(over)fx('#FA4515',[60,40,60]);else if(d.stock!=null&&d.qty===d.stock)fx('#2E6B47',[18,40,18,40,18]);else fx('#FFFFFF',18)}
-  else fx('#FA4515',[60,40,60])}}
+   if(over){fx('#FA4515',[60,40,60]);SND.bad()}else if(d.stock!=null&&d.qty===d.stock){fx('#2E6B47',[18,40,18,40,18]);SND.full()}else{fx('#FFFFFF',18);SND.add()}}
+  else{fx('#FA4515',[60,40,60]);SND.bad()}}}
 function drawRecent(){const r=$('#rc');r.hidden=!recent.length;r.innerHTML='<div class="no">RECENT</div>'+recent.map(([n,q])=>'<div class="r"><span>'+esc(n)+'</span><b>'+esc(q)+'</b></div>').join('')}
 function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function loop(){const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';
@@ -104,7 +109,7 @@ async function loop(){const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=t
  else if(window.ZXing){const c=loop.c||(loop.c=document.createElement('canvas')),w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),chh=Math.round(h*.35);c.width=cw;c.height=chh;c.getContext('2d').drawImage(v,(w-cw)/2,(h-chh)/2,cw,chh,0,0,cw,chh);
   try{val=new ZXing.MultiFormatReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){}}
  if(val&&(val!==last||Date.now()-lastAt>1500)){last=val;lastAt=Date.now();send({t:'cam-code',code:val})}}catch(e){}busy=false}
-async function start(){$('#cam').classList.add('on');recent=[];drawRecent();cur={};info({state:'idle'});
+async function start(){actx();$('#cam').classList.add('on');recent=[];drawRecent();cur={};info({state:'idle'});
  if(!hist){try{history.pushState({cam:1},'');hist=true}catch(e){}}
  try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=$('#cv');v.srcObject=st;await v.play();
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
@@ -116,7 +121,7 @@ addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true
 addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;src=e.source;org=e.origin;
  if(d.t==='hello')send({t:'hello-ack'});else if(d.t==='cam-open'){start();if(d.info)info(d.info)}else if(d.t==='cam-info')info(d.info)});
 $('#cc').onclick=()=>stop();
-$('#shot').onclick=()=>{tap();if(cur.state!=='ok'){fx('#FA4515',[60,40,60]);return}pend=1;send({t:'cam-hit'})};
+$('#shot').onclick=()=>{tap();actx();if(cur.state!=='ok'){fx('#FA4515',[60,40,60]);SND.bad();return}pend=1;send({t:'cam-hit'})};
 })();
 </script>
 </body>
