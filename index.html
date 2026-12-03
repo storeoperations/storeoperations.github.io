@@ -104,8 +104,13 @@ const vib=p=>{try{if(!IOS&&navigator.vibrate){navigator.vibrate(p);return true}}
 const tap=()=>{if(!vib(15))haptic()};
 let AC=null;const actx=()=>{try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
 const tone=(sq,vol)=>{const c=actx();if(!c)return;let t=c.currentTime+.01;sq.forEach(([f,d,gap])=>{try{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.06,t+.005);g.gain.setValueAtTime(vol||.06,t+d-.012);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}t+=d+(gap||0)})};
-const SND={scan:()=>tone([[2700,.07]],.05),add:()=>tone([[1400,.05]],.05),full:()=>tone([[1400,.06,.04],[1900,.09]],.05),bad:()=>tone([[300,.11,.05],[300,.11]],.07),dec:()=>tone([[700,.06]],.05)};
-['pointerdown','touchstart'].forEach(ev=>addEventListener(ev,()=>actx(),{passive:true,capture:true}));
+const SND={scan:()=>tone([[2700,.08]],.12),add:()=>tone([[1400,.06]],.12),full:()=>tone([[1400,.07,.04],[1900,.1]],.12),bad:()=>tone([[300,.12,.05],[300,.12]],.15),dec:()=>tone([[700,.07]],.12)};
+/* 아이폰 무음 스위치가 켜져 있어도 소리가 나도록: 카메라를 여는 동안만 오디오를 '재생' 모드로 */
+let SIL=null;const silWav=()=>{const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+const sessOn=()=>{try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch(e){}try{if(!IOS)return;if(!SIL){SIL=new Audio(silWav());SIL.loop=true;SIL.setAttribute('playsinline','');SIL.volume=.01}if(SIL.paused)SIL.play().catch(()=>{})}catch(e){}};
+const sessOff=()=>{try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}try{SIL&&SIL.pause()}catch(e){}};
+const unlock=()=>{const c=actx();if(!c)return;try{if($('#cam').classList.contains('on'))sessOn();const b=c.createBuffer(1,1,22050),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0)}catch(e){}};
+['pointerdown','touchstart','touchend','click'].forEach(ev=>addEventListener(ev,unlock,{passive:true,capture:true}));
 const re=(el,c)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 function flash(color){const f=$('#fl');f.style.background=color;re(f,'go')}
 function badge(text,miss){const cx=$('#cxc');cx.textContent=text;cx.className='on'+(miss?' miss':'');clearTimeout(hideT);if(miss)hideT=setTimeout(()=>{if(tgt){cx.textContent=tgt.code;cx.className='on'}else cx.className=''},1600)}
@@ -142,13 +147,13 @@ function info(d){d=d||{};prog(d);const p=pend;
 const over=d=>d.stock!=null&&d.qty>d.stock;
 function snd(d,scan){if(over(d)){SND.bad();vib([60,40,60])}else if(d.stock!=null&&d.qty===d.stock){SND.full();vib([18,40,18,40,18])}else{scan?SND.scan():SND.add();vib(18)}}
 function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function start(){actx();$('#cam').classList.add('on');tgt=null;cur={};pend=null;$('#hint').style.display='';$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
+async function start(){actx();sessOn();$('#cam').classList.add('on');tgt=null;cur={};pend=null;$('#hint').style.display='';$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
  if(!hist){try{history.pushState({cam:1},'');hist=true}catch(e){}}
  try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=$('#cv');v.srcObject=st;await v.play();
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
   if(!det){try{await zx()}catch(e){card(Object.assign({},cur,{state:'idle',msg:'바코드 인식 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'}))}}}
  catch(e){card(Object.assign({},cur,{state:'idle',msg:'카메라를 켤 수 없어요('+(e.name||'오류')+'). 설정에서 카메라 권한을 허용해 주세요'}))}}
-function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;$('#cam').classList.remove('on');send({t:'cam-close'});
+function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
  if(hist&&!fromPop){hist=false;try{history.back()}catch(e){}}else hist=false}
 addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true)});
 addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;src=e.source;org=e.origin;
