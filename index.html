@@ -105,8 +105,11 @@ const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='Mac
 const haptic=()=>{try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');l.appendChild(i);document.body.appendChild(l);l.click();setTimeout(()=>l.remove(),50)}catch(e){}};
 const vib=p=>{try{if(!IOS&&navigator.vibrate){navigator.vibrate(p);return true}}catch(e){}return false};
 const tap=()=>{if(!vib(15))haptic()};
-let AC=null;const actx=()=>{try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}};
-const tone=(sq,vol)=>{const c=actx();if(!c)return;let t=c.currentTime+.01;sq.forEach(([f,d,gap])=>{try{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.06,t+.005);g.gain.setValueAtTime(vol||.06,t+d-.012);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}t+=d+(gap||0)})};
+let AC=null;const actx=()=>{try{if(AC&&AC.state==='closed')AC=null;if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state!=='running'){const r=AC.resume();r&&r.catch&&r.catch(()=>{})}return AC}catch(e){return null}};
+/* 화면 잠금·알림·앱 전환 뒤 아이폰이 오디오를 멈추면 다음 터치 때 새로 만든다 */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC){const a=AC;const r=a.resume();r&&r.catch&&r.catch(()=>{});setTimeout(()=>{if(a.state!=='running'&&AC===a){try{a.close()}catch(e){}AC=null}},400)}});
+const tone=(sq,vol)=>{const c=actx();if(!c)return;if(c.state!=='running'){const r=c.resume();if(r&&r.then){r.then(()=>tone0(c,sq,vol)).catch(()=>{});return}}tone0(c,sq,vol)};
+const tone0=(c,sq,vol)=>{let t=c.currentTime+.01;sq.forEach(([f,d,gap])=>{try{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.06,t+.005);g.gain.setValueAtTime(vol||.06,t+d-.012);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}t+=d+(gap||0)})};
 const SND={scan:()=>tone([[2700,.08]],.12),add:()=>tone([[1400,.06]],.12),full:()=>tone([[1400,.07,.04],[1900,.1]],.12),bad:()=>tone([[300,.12,.05],[300,.12]],.15),dec:()=>tone([[700,.07]],.12)};
 /* 아이폰 무음 스위치가 켜져 있어도 소리가 나도록: 카메라를 여는 동안만 오디오를 '재생' 모드로 */
 let SIL=null;const silWav=()=>{const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
@@ -135,7 +138,8 @@ async function loop(){if(Date.now()>scanEnd){scanStop();fail('인식 실패 · �
  else if(window.ZXing){const c=loop.c||(loop.c=document.createElement('canvas')),w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),chh=Math.round(h*.35);c.width=cw;c.height=chh;c.getContext('2d').drawImage(v,(w-cw)/2,(h-chh)/2,cw,chh,0,0,cw,chh);
   try{val=new ZXing.MultiFormatReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){}}
  if(val&&timer){scanStop();req('scan',{t:'cam-scan',code:val})}}catch(e){}busy=false}
-function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
+const Q=[];function drain(){if(pend||!Q.length||!tgt)return;const k=Q.shift();if(k==='dec'&&!(tgt.qty>0)){Q.length=0;return}req(k,{t:k==='hit'?'cam-hit':'cam-dec',code:tgt.code})}
+function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;Q.length=0;fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
 function info(d){d=d||{};prog(d);const p=pend;
  if(!p||d.seq!==p.seq){ if(!p){cur=d;if(!tgt)card(d)} return}
  pend=null;
@@ -146,7 +150,7 @@ function info(d){d=d||{};prog(d);const p=pend;
   else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
- lock()}
+ lock();setTimeout(drain,0)}
 const FX=()=>document.documentElement.dataset.fx||'shake';
 const over=d=>d.stock!=null&&d.qty>d.stock;
 function snd(d,scan){if(over(d)){SND.bad();vib([60,40,60])}else if(d.stock!=null&&d.qty===d.stock){SND.full();vib([18,40,18,40,18])}else{scan?SND.scan():SND.add();vib(18)}}
@@ -165,8 +169,8 @@ addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin)
 $('#cc').onclick=()=>stop();
 $('#shot').onclick=()=>{tap();actx();scan()};
 $('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
-$('#pl').onclick=()=>{tap();actx();if(!tgt){fail('먼저 스캔해 주세요');return}if(pend)return;req('hit',{t:'cam-hit',code:tgt.code})};
-$('#mi').onclick=()=>{tap();actx();if(!tgt||!(tgt.qty>0)){fail(tgt?'이미 0개예요':'먼저 스캔해 주세요');return}if(pend)return;req('dec',{t:'cam-dec',code:tgt.code})};
+$('#pl').onclick=()=>{tap();actx();if(!tgt){fail('먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('hit');return}req('hit',{t:'cam-hit',code:tgt.code})};
+$('#mi').onclick=()=>{tap();actx();if(!tgt||!(tgt.qty>0)){fail(tgt?'이미 0개예요':'먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('dec');return}req('dec',{t:'cam-dec',code:tgt.code})};
 })();
 </script>
 </body>
