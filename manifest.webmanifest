@@ -1,6 +1,6 @@
 {
-  "name": "OFFLINE OPS",
-  "short_name": "OFFLINE OPS",
+  "name": "STORE OPS",
+  "short_name": "STORE OPS",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
