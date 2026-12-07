@@ -164,7 +164,18 @@ async function start(){actx();sessOn();$('#cam').classList.add('on');tgt=null;cu
 function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
  if(hist&&!fromPop){hist=false;try{history.back()}catch(e){}}else hist=false}
 addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true)});
-addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;src=e.source;org=e.origin;
+/* 앱 설치: 로그인 화면의 '앱 소개 카드'가 물어보면 앱으로 열렸는지 · 설치 창을 띄울 수 있는지 알려 주고, 누르면 설치 창을 띄움 */
+let bip=null,inst=false;const envTo=[];
+const SA=()=>['standalone','window-controls-overlay','minimal-ui','fullscreen'].some(m=>matchMedia('(display-mode: '+m+')').matches)||navigator.standalone===true;
+const envMsg=()=>({pps:1,t:'env',standalone:SA(),canPrompt:!!bip,installed:inst,ios:IOS});
+const pushEnv=()=>envTo.forEach(([w,o])=>{try{w.postMessage(envMsg(),o)}catch(x){}});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;pushEnv()});
+addEventListener('appinstalled',()=>{bip=null;inst=true;pushEnv()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin))return;
+ if(d.t==='env?'){if(!envTo.some(x=>x[0]===e.source))envTo.push([e.source,e.origin]);try{e.source.postMessage(envMsg(),e.origin)}catch(x){}return}
+ if(d.t==='install'){if(bip){const p=bip;bip=null;p.prompt();p.userChoice.then(r=>{if(r&&r.outcome==='accepted')inst=true}).finally(pushEnv)}else pushEnv();return}
+ src=e.source;org=e.origin;
  if(d.t==='hello')send({t:'hello-ack'});else if(d.t==='cam-open'){start();if(d.info)info(d.info)}else if(d.t==='cam-info')info(d.info)});
 $('#cc').onclick=()=>stop();
 $('#shot').onclick=()=>{tap();actx();scan()};
