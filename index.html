@@ -36,12 +36,18 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 #cx.bad i{border-color:#FA4515}
 #cxc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);padding:7px 14px;border-radius:10px;background:rgba(233,236,240,.9);color:#1C1C1E;box-shadow:0 2px 10px rgba(0,0,0,.25);font:600 19px/1 'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s;pointer-events:none;font-variant-numeric:tabular-nums;z-index:2}
 #cxc.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-#cxc.miss{background:rgba(250,69,21,.92);color:#fff;letter-spacing:0;font:600 15px/1.2 "Noto Sans KR",sans-serif}
+#cxc.miss{background:rgba(250,69,21,.92);color:#fff;letter-spacing:0;font:600 15px/1.35 "Noto Sans KR",sans-serif;white-space:normal;width:max-content;max-width:78vw;text-align:center}
 #hint{position:absolute;left:0;right:0;top:calc(61% + 16px);text-align:center;font:500 15px "Noto Sans KR",sans-serif;color:#C9CBCF;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}
 #top{position:absolute;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center}
 #pg{font:400 13px/1 Archivo,sans-serif;color:#C9CBCF}#pg b{font-weight:500;color:#fff}
 #cc{all:unset;display:flex;align-items:center;gap:5px;background:rgba(30,31,34,.88);border:1px solid #2A2B2F;color:#fff;border-radius:99px;padding:9px 14px 9px 11px;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}
 #cc svg{width:16px;height:16px}
+#tb{display:flex;gap:8px;align-items:center}
+#tr{all:unset;display:none;align-items:center;gap:5px;background:rgba(30,31,34,.88);border:1px solid #2A2B2F;color:#fff;border-radius:99px;padding:9px 13px 9px 11px;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#tr.can{display:flex}#tr svg{width:16px;height:16px}
+#tr[aria-pressed=true]{background:#FFD54A;border-color:#FFD54A;color:#1C1C1E}
+#tr.nudge{animation:pu .55s 3}
+#tr:focus-visible{outline:2px solid #FA4515;outline-offset:3px}
 #cc:focus-visible,#shot:focus-visible,.sb2:focus-visible{outline:2px solid #FA4515;outline-offset:3px}
 #ct{position:absolute;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:3;background:rgba(30,31,34,.96);border:1px solid #2A2B2F;border-radius:14px;padding:12px 14px;transition:border-color .2s}
 #ct.empty{background:rgba(30,31,34,.72);border-style:dashed;border-color:#3A3C41}
@@ -88,7 +94,7 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 <body>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbyWkTsQDqDgqcXfyeqtvSn2qs5u8jvtlM7LpMpSIv0OcMJBwv8cktHAVCeTieJjKal7GQ/exec" title="PIECE PEACE STUDIO" allow="camera; clipboard-write"></iframe>
 <div id="cam" role="dialog" aria-label="바코드 스캔"><video id="cv" playsinline muted></video><div id="vl" aria-hidden="true"><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i></div><div id="cx" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><span id="cxc"></span></div><div id="hint">바코드를 박스에 맞추고 화면을 탭하세요</div><div id="fl"></div>
-<div id="top"><span id="pg"></span><button id="cc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>닫기</button></div>
+<div id="top"><span id="pg"></span><div id="tb"><button id="tr" type="button" aria-pressed="false" aria-label="조명 켜기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8v4l-2 3v13h-4V9L8 6z"/><path d="M8 6h8"/></svg><span>조명</span></button><button id="cc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>닫기</button></div></div>
 <div id="ct" class="empty" aria-live="polite"></div>
 <div id="bot"></div>
 <button id="mi" class="sb2" type="button" aria-label="수량 1 내리기" aria-disabled="true">−1</button>
@@ -98,6 +104,8 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 (function(){
 const $=q=>document.querySelector(q),okOrigin=o=>/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o);
 let src=null,org='*',st=null,timer=null,det=null,busy=false,cur={},tgt=null,pend=null,seq=0,scanEnd=0,hist=false,hideT=0;
+/* 카메라 상태: 트랙·지원 기능·조명·노출 보정·마지막 화면 측정값 */
+let trk=null,caps={},torchOn=false,expNow=0,expT=0,fr=0,stat=null,devId=null,zr=null,zh=null;
 const send=m=>{try{src&&src.postMessage(Object.assign({pps:1},m),org)}catch(e){}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* 진동: 안드로이드는 navigator.vibrate, 아이폰(iOS 18+)은 스위치 체크박스 햅틱 — 버튼을 누른 순간에만 가능 */
@@ -130,14 +138,68 @@ function num(cls){const n=$('#ct .q span');if(n)re(n,cls)}
 function fly(btn,t){const ph=$('#cam').getBoundingClientRect(),r=btn.getBoundingClientRect(),n=$('#ct .q span');if(!n)return;const q=n.getBoundingClientRect(),f=document.createElement('div');f.className='fly'+(t[0]!=='+'?' m':'');f.textContent=t;
  f.style.left=(r.left-ph.left+r.width/2-14)+'px';f.style.top=(r.top-ph.top+r.height/2-12)+'px';f.style.setProperty('--dx',(q.left-r.left-r.width/2+14)+'px');f.style.setProperty('--dy',(q.top-r.top-r.height/2+8)+'px');$('#cam').appendChild(f);setTimeout(()=>f.remove(),480)}
 function fail(t){$('#cx').className='bad';re($('#ct'),'sh');badge(t,1);SND.bad();vib([60,40,60]);setTimeout(()=>{if($('#cx').className==='bad')$('#cx').className=tgt?'ok':''},700)}
-/* 인식은 스캔 버튼을 누른 뒤 2초 동안만 */
+/* 인식은 화면을 탭한 뒤 3초 동안만 (어두운 곳·반사가 있을 때 여러 방법으로 번갈아 시도) */
 function scanStop(){$('#cam').classList.remove('scanning');clearInterval(timer);timer=null}
-function scan(){if(timer||pend)return;$('#hint').textContent='화면을 탭하면 스캔해요';$('#hint').classList.add('mini');$('#cx').className='';$('#cam').classList.add('scanning');scanEnd=Date.now()+2000;timer=setInterval(loop,90);loop()}
-async function loop(){if(Date.now()>scanEnd){scanStop();fail('인식 실패 · 다시 스캔해 주세요');return}const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';
- if(det){const r=await det.detect(v);if(r[0])val=r[0].rawValue}
- else if(window.ZXing){const c=loop.c||(loop.c=document.createElement('canvas')),w=v.videoWidth,h=v.videoHeight,cw=Math.round(w*.8),chh=Math.round(h*.35);c.width=cw;c.height=chh;c.getContext('2d').drawImage(v,(w-cw)/2,(h-chh)/2,cw,chh,0,0,cw,chh);
-  try{val=new ZXing.MultiFormatReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){}}
+function scan(){if(timer||pend)return;$('#hint').textContent='화면을 탭하면 스캔해요';$('#hint').classList.add('mini');$('#cx').className='';$('#cam').classList.add('scanning');scanEnd=Date.now()+3000;fr=0;stat=null;timer=setInterval(loop,80);loop()}
+async function loop(){if(Date.now()>scanEnd){scanStop();fail(why());return}const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';fr++;
+ if(det){const r=await det.detect(v);if(r[0])val=r[0].rawValue;
+  if(!val&&fr%2===0){const g=grab(v);if(g){stat=g.st;const r2=await det.detect(fr%4===0?boost(g):local(g));if(r2[0])val=r2[0].rawValue}}}
+ else if(window.ZXing){const g=grab(v);if(g){stat=g.st;const m=fr%3;val=zxd(m===0?g.c:m===1?boost(g):local(g),m===1)}}
+ adapt();
  if(val&&timer){scanStop();req('scan',{t:'cam-scan',code:val})}}catch(e){}busy=false}
+/* 바코드 박스(#cx)가 실제 영상의 어디에 해당하는지 계산 (object-fit:cover 보정) — 위아래로 넉넉히 */
+function roi(v){const vw=v.videoWidth,vh=v.videoHeight,R=$('#cam').getBoundingClientRect(),B=$('#cx').getBoundingClientRect(),k=Math.max(R.width/vw,R.height/vh),ox=(R.width-vw*k)/2,oy=(R.height-vh*k)/2;
+ let w=B.width/k,h=B.height/k,x=(B.left-R.left-ox)/k-w*.06,y=(B.top-R.top-oy)/k-h*.6;w*=1.12;h*=2.2;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);return[x|0,y|0,w|0,h|0]}
+/* 박스 영역을 회색 이미지로 가져오고 밝기·반사·선명도를 잰다 */
+function grab(v){const[x,y,w,h]=roi(v);if(w<20||h<20)return null;const k=Math.min(1,1400/w),cw=Math.round(w*k),ch=Math.round(h*k),c=grab.c||(grab.c=document.createElement('canvas'));c.width=cw;c.height=ch;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(v,x,y,w,h,0,0,cw,ch);
+ const d=cx.getImageData(0,0,cw,ch).data,n=cw*ch,g=new Uint8ClampedArray(n),H=new Uint32Array(256),D=new Uint32Array(256);let sum=0,dn=0;
+ for(let i=0,j=0;i<n;i++,j+=4){const l=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;g[i]=l;H[l]++;sum+=l}
+ const pc=(A,m,q)=>{let t=m*q,a=0;for(let i=0;i<256;i++){a+=A[i];if(a>=t)return i}return 255};
+ /* 가운데 줄들을 12칸으로 나눠 칸마다 '가장 어두운 쪽(하위 10%) 밝기'를 본다. 막대가 있으면 0에 가깝고, 빛 반사로 막대가 날아간 칸은 밝게 뜬다 */
+ const K=12,cwk=cw/K,KH=new Uint32Array(K*256),cnt=new Uint32Array(K),clip=new Uint32Array(K);
+ for(let r=Math.round(ch*.38);r<ch*.62;r+=2){const o=r*cw;for(let x=0;x<cw;x++){const l=g[o+x],k=Math.min(K-1,x/cwk|0);KH[k*256+l]++;cnt[k]++;if(l>=250)clip[k]++;if(x){D[Math.abs(l-g[o+x-1])]++;dn++}}}
+ const P10=[];let gl=0,bar=0,f=-1,l=-1;for(let k=0;k<K;k++){P10[k]=pc(KH.subarray(k*256,k*256+256),cnt[k],.1);if(P10[k]<60){bar++;if(f<0)f=k;l=k}}
+ /* 막대가 보이는 첫 칸과 끝 칸 사이(바코드 안쪽)에서만 반사를 센다 — 바깥의 흰 라벨은 반사가 아님 */
+ for(let k=f+1;k<l;k++)if(P10[k]>=120&&clip[k]>cnt[k]*.3)gl++;
+ const lo=pc(H,n,.02),hi=pc(H,n,.98);
+ return{c,g,w:cw,h:ch,st:{mean:sum/n,lo,hi,glare:gl>=2&&l-f>=3?gl/K:0,edge:dn?pc(D,dn,.995)/Math.max(1,hi-lo):1}}}
+function paint(g,out){const c=paint.c||(paint.c=document.createElement('canvas'));c.width=g.w;c.height=g.h;const x=c.getContext('2d'),im=x.createImageData(g.w,g.h),d=im.data;for(let i=0,j=0;i<out.length;i++,j+=4){d[j]=d[j+1]=d[j+2]=out[i];d[j+3]=255}x.putImageData(im,0,0);return c}
+/* 어두운 화면: 대비를 넓히고 밝게 (최저~최고 밝기를 0~255로 펴고 감마 보정) */
+function boost(g){const{lo,hi,mean}=g.st,r=Math.max(16,hi-lo),gm=mean<90?.6:mean>185?1.4:1,L=new Uint8ClampedArray(256);for(let i=0;i<256;i++)L[i]=255*Math.pow(Math.min(1,Math.max(0,(i-lo)/r)),gm);const o=new Uint8ClampedArray(g.g.length);for(let i=0;i<o.length;i++)o[i]=L[g.g[i]];return paint(g,o)}
+/* 빛 반사·그림자: 주변 평균과의 차이만 남겨 고르게 (반사로 밝아진 부분의 막대도 살림) */
+function local(g){const{w,h}=g,W=w+1,S=new Float64Array(W*(h+1)),Q=new Float64Array(W*(h+1));for(let y=0;y<h;y++){let r=0,q=0;for(let x=0;x<w;x++){const v=g.g[y*w+x];r+=v;q+=v*v;S[(y+1)*W+x+1]=S[y*W+x+1]+r;Q[(y+1)*W+x+1]=Q[y*W+x+1]+q}}
+ const R=Math.max(6,w/28|0),o=new Uint8ClampedArray(w*h),box=(T,x0,y0,x1,y1)=>T[y1*W+x1]-T[y0*W+x1]-T[y1*W+x0]+T[y0*W+x0];
+ for(let y=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1),A=(x1-x0)*(y1-y0),m=box(S,x0,y0,x1,y1)/A,sd=Math.sqrt(Math.max(0,box(Q,x0,y0,x1,y1)/A-m*m));o[y*w+x]=128+(g.g[y*w+x]-m)*Math.min(10,70/(sd+3))}}return paint(g,o)}
+function zxd(c,glob){try{if(!zr){zr=new ZXing.MultiFormatReader();try{const F=ZXing.BarcodeFormat;zh=new Map();zh.set(ZXing.DecodeHintType.TRY_HARDER,true);zh.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.CODE_128,F.UPC_A,F.UPC_E,F.CODE_39]);zr.setHints(zh)}catch(e){zh=null}}
+ const ls=new ZXing.HTMLCanvasElementLuminanceSource(c),bin=glob&&ZXing.GlobalHistogramBinarizer?new ZXing.GlobalHistogramBinarizer(ls):new ZXing.HybridBinarizer(ls);return zr.decode(new ZXing.BinaryBitmap(bin),zh||undefined).getText()}catch(e){return''}}
+/* 스캔 중 화면이 너무 어두우면 노출을 올리고, 반사가 많으면 낮춘다 (지원하는 폰만) */
+function adapt(){if(!stat||Date.now()<expT)return;expT=Date.now()+700;
+ if(stat.glare>.12||stat.hi>=254&&stat.mean>200)expo(expNow-.7);else if(stat.mean<75)expo(expNow+.7);
+ if(stat.mean<60&&caps.torch&&!torchOn){$('#hint').textContent='어두워요 · 위 조명 버튼을 켜 보세요';re($('#tr'),'nudge')}
+ else if(stat.glare>.12)$('#hint').textContent='빛 반사가 있어요 · 휴대폰을 살짝 기울여 주세요'}
+/* 인식 실패 이유를 짧게 */
+function why(){const t=stat;if(!t)return'인식 실패 · 다시 스캔해 주세요';
+ if(t.mean<60)return caps.torch&&!torchOn?'어두워요 · 위 조명 버튼을 켜고 다시 스캔해 주세요':'어두워요 · 밝은 곳에서 다시 스캔해 주세요';
+ if(t.glare>.12)return'빛 반사 · 휴대폰을 살짝 기울여 다시 스캔해 주세요';
+ if(t.hi-t.lo>60&&t.edge<.3)return'흐려요 · 한 뼘 거리에서 잠깐 멈춰 주세요';
+ return'인식 실패 · 바코드를 박스에 맞추고 다시 스캔해 주세요'}
+async function apply(o){if(!trk||!o||!Object.keys(o).length)return;try{await trk.applyConstraints({advanced:[o]})}catch(e){for(const k in o){try{await trk.applyConstraints({advanced:[{[k]:o[k]}]})}catch(x){}}}}
+function expo(v){const c=caps.exposureCompensation;if(!c)return;v=Math.max(c.min,Math.min(c.max,Math.max(-2,Math.min(2,v))));if(Math.abs(v-expNow)<(c.step||.1))return;expNow=v;apply({exposureCompensation:v})}
+function torchUI(){const b=$('#tr');b.setAttribute('aria-pressed',torchOn?'true':'false');b.setAttribute('aria-label',torchOn?'조명 끄기':'조명 켜기');b.querySelector('span').textContent=torchOn?'조명 끄기':'조명'}
+function torch(on){torchOn=!!on;apply({torch:torchOn});torchUI()}
+/* 카메라를 켠 뒤: 연속 초점·노출·화이트밸런스, 약간의 확대(작은 바코드·초점 거리), 조명 버튼 */
+function tune(){trk=st&&st.getVideoTracks()[0];caps={};try{caps=trk.getCapabilities?trk.getCapabilities():{}}catch(e){}const o={},has=(k,m)=>caps[k]&&caps[k].includes&&caps[k].includes(m);
+ if(has('focusMode','continuous'))o.focusMode='continuous';if(has('exposureMode','continuous'))o.exposureMode='continuous';if(has('whiteBalanceMode','continuous'))o.whiteBalanceMode='continuous';
+ if(caps.zoom&&caps.zoom.max>=1.5)o.zoom=Math.max(caps.zoom.min||1,Math.min(caps.zoom.max,1.5));if(caps.exposureCompensation)o.exposureCompensation=0;expNow=0;
+ apply(o);torchOn=false;$('#tr').classList.toggle('can',!!caps.torch);torchUI()}
+/* 아이폰 Pro: '듀얼 와이드·트리플' 카메라를 쓰면 가까이 댈 때 접사 렌즈로 자동 전환되어 초점이 잘 맞음 */
+async function pickIOS(){if(!IOS||devId!==null)return devId;devId='';try{const ds=await navigator.mediaDevices.enumerateDevices(),m=ds.find(d=>d.kind==='videoinput'&&/(트리플|듀얼 와이드|triple|dual wide)/i.test(d.label));if(m)devId=m.deviceId}catch(e){}return devId}
+async function openCam(){/* 가로·세로 모두 1920을 '이상적인 값'으로: 세로로 들고 있어도 해상도가 잘리지 않고, 4K처럼 무거운 화면은 고르지 않음 */
+ const base={width:{ideal:1920},height:{ideal:1920},frameRate:{ideal:30}};
+ const try1=async v=>{try{return await navigator.mediaDevices.getUserMedia({video:v,audio:false})}catch(e){if(e&&e.name==='NotAllowedError')throw e;return null}};
+ let s=await try1(Object.assign({facingMode:{ideal:'environment'}},base));
+ if(s&&IOS){const id=await pickIOS();if(id&&s.getVideoTracks()[0].getSettings().deviceId!==id){const s2=await try1(Object.assign({deviceId:{exact:id}},base));if(s2){s.getTracks().forEach(t=>t.stop());s=s2}}}
+ return s||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
 const Q=[];function drain(){if(pend||!Q.length||!tgt)return;const k=Q.shift();if(k==='dec'&&!(tgt.qty>0)){Q.length=0;return}req(k,{t:k==='hit'?'cam-hit':'cam-dec',code:tgt.code})}
 function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;Q.length=0;fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
 function info(d){d=d||{};prog(d);const p=pend;
@@ -157,11 +219,11 @@ function snd(d,scan){if(over(d)){SND.bad();vib([60,40,60])}else if(d.stock!=null
 function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function start(){actx();sessOn();$('#cam').classList.add('on');tgt=null;cur={};pend=null;$('#hint').textContent='바코드를 박스에 맞추고 화면을 탭하세요';$('#hint').classList.remove('mini');$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
  if(!hist){try{history.pushState({cam:1},'');hist=true}catch(e){}}
- try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=$('#cv');v.srcObject=st;await v.play();
+ try{st=await openCam();const v=$('#cv');v.srcObject=st;await v.play();tune();
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
   if(!det){try{await zx()}catch(e){card(Object.assign({},cur,{state:'idle',msg:'바코드 인식 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'}))}}}
  catch(e){card(Object.assign({},cur,{state:'idle',msg:'카메라를 켤 수 없어요('+(e.name||'오류')+'). 설정에서 카메라 권한을 허용해 주세요'}))}}
-function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
+function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{torchOn&&torch(false)}catch(e){}try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;trk=null;caps={};torchOn=false;$('#tr').classList.remove('can');$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
  if(hist&&!fromPop){hist=false;try{history.back()}catch(e){}}else hist=false}
 addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true)});
 /* 앱 설치: 로그인 화면의 '앱 소개 카드'가 물어보면 앱으로 열렸는지 · 설치 창을 띄울 수 있는지 알려 주고, 누르면 설치 창을 띄움 */
@@ -178,6 +240,7 @@ addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin)
  src=e.source;org=e.origin;
  if(d.t==='hello')send({t:'hello-ack'});else if(d.t==='cam-open'){start();if(d.info)info(d.info)}else if(d.t==='cam-info')info(d.info)});
 $('#cc').onclick=()=>stop();
+$('#tr').onclick=()=>{tap();torch(!torchOn);$('#hint').textContent=torchOn?'조명을 켰어요 · 화면을 탭하면 스캔해요':'화면을 탭하면 스캔해요'};
 $('#shot').onclick=()=>{tap();actx();scan()};
 $('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
 $('#pl').onclick=()=>{tap();actx();if(!tgt){fail('먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('hit');return}req('hit',{t:'cam-hit',code:tgt.code})};
