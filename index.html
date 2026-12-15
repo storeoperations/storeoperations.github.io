@@ -128,11 +128,14 @@ const unlock=()=>{const c=actx();if(!c)return;try{if($('#cam').classList.contain
 const re=(el,c)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 function flash(color){const f=$('#fl');f.style.background=color;re(f,'go')}
 function badge(text,miss){const cx=$('#cxc');cx.textContent=text;cx.className='on'+(miss?' miss':'');clearTimeout(hideT);if(miss)hideT=setTimeout(()=>{if(tgt){cx.textContent=tgt.code;cx.className='on'}else cx.className=''},1600)}
-function prog(d){if(d&&d.total!=null)$('#pg').innerHTML='실사 <b>'+esc(d.done)+'</b> / '+esc(d.total)}
+/* 화면이 보낸 이름표(lb)가 있으면 그 말을 쓴다(입고 · 반품). 없으면 재고조사 문구 */
+const LB=d=>Object.assign({prog:'실사',of:'재고',count:'세는 중',full:'재고 수량과 같아요',over:'수량 초과 주의',all:'모든 상품을 셌어요',miss:'리스트에 없는 상품'},(d&&d.lb)||{});
+function prog(d){if(d&&d.total!=null){const L=LB(d);$('#pg').innerHTML=esc(L.prog)+' <b>'+esc(d.done)+'</b> / '+esc(d.total)}}
 function lock(){$('#pl').setAttribute('aria-disabled',tgt?'false':'true');$('#mi').setAttribute('aria-disabled',tgt&&tgt.qty>0?'false':'true')}
 function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){const done=d.stock!=null&&d.qty===d.stock,over=d.stock!=null&&d.qty>d.stock;c.className=(done?'ok':over?'over':'')+(how==='swap'?' swap':'');
- c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ 재고 '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+(done?'재고 수량과 같아요':over?'수량 초과 주의':'세는 중')+'</span></div>'}
- else{c.className='empty';c.innerHTML='<div class="no">Ready</div><div class="nm" style="color:#C9CBCF">스캔한 상품이 여기에 보여요</div><div class="sb">'+(d&&d.left?'남은 상품 '+esc(d.left)+'개'+(d.leftName?' · '+esc(d.leftName)+(d.left>1?' 외 '+(d.left-1):''):''):(d&&d.total?'모든 상품을 셌어요':''))+(d&&d.msg?'<br>'+esc(d.msg):'')+'</div>'}};
+ const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>'}
+ else if(d&&d.state==='miss'&&d.code&&d.lb){const L=LB(d);c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.msg||L.miss)+'</div><div class="sb">넣지 않았어요 · 다른 상품을 찍어 주세요</div>'}
+ else{c.className='empty';c.innerHTML='<div class="no">Ready</div><div class="nm" style="color:#C9CBCF">스캔한 상품이 여기에 보여요</div><div class="sb">'+(d&&d.left?'남은 상품 '+esc(d.left)+'개'+(d.leftName?' · '+esc(d.leftName)+(d.left>1?' 외 '+(d.left-1):''):''):(d&&d.total?esc(LB(d).all):''))+(d&&d.msg?'<br>'+esc(d.msg):'')+'</div>'}};
  if(how==='swap'){c.classList.remove('swap');void c.offsetWidth;c.classList.add('swap');setTimeout(paint,150);setTimeout(()=>c.classList.remove('swap'),360)}else paint()}
 function num(cls){const n=$('#ct .q span');if(n)re(n,cls)}
 function fly(btn,t){const ph=$('#cam').getBoundingClientRect(),r=btn.getBoundingClientRect(),n=$('#ct .q span');if(!n)return;const q=n.getBoundingClientRect(),f=document.createElement('div');f.className='fly'+(t[0]!=='+'?' m':'');f.textContent=t;
@@ -208,7 +211,7 @@ function info(d){d=d||{};prog(d);const p=pend;
  if(p.kind==='scan'){
   if(d.r==='add'&&d.state==='ok'){const sw=tgt&&tgt.code!==d.code;const first=!tgt;tgt=d;cur=d;card(d,sw?'swap':null);badge(d.code);
    $('#cx').className='ok';(FX()==='shake'?(sw||setTimeout(()=>re($('#ct'),'wig2'),0)):re($('#cx'),'flash'));setTimeout(()=>{num(over(d)?'ov':'up');(FX()==='shake'||re($('#pl'),'pulse'))},sw?300:30);snd(d,1);if(first||sw)flash('#2E6B47')}
-  else if(d.state==='miss'){fail('리스트에 없는 상품 · '+(p.code||''))}
+  else if(d.state==='miss'){fail(LB(d).miss+' · '+(p.code||''));if(d.lb){tgt=null;cur=d;card(d)}}
   else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
