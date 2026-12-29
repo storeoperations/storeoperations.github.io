@@ -59,6 +59,8 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 #ct .q{font:300 36px/1 Archivo,sans-serif;letter-spacing:-.03em}#ct .q span{color:#FA4515;font-weight:500;display:inline-block}#ct .q small{font-size:15px;color:#9B9FA6;font-weight:400;margin-left:4px}
 #ct .st{font:500 11.5px "Noto Sans KR",sans-serif;padding:3px 7px;border-radius:4px;background:#2A2B2F;color:#E6E6E6}
 #ct.ok .st{background:rgba(46,107,71,.45);color:#86D3A5}#ct.miss .st,#ct.over .st{background:#FA4515;color:#fff}
+.mi2{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px;border-top:1px solid #2A2B2F;padding-top:10px;gap:10px}.mi2 .k{font:400 13px/1.3 "Noto Sans KR",sans-serif;color:#C9CBCF}.mi2 .k b{display:block;font:500 34px/1.05 Archivo,sans-serif;color:#fff;letter-spacing:-.02em}
+.mi2 button{height:46px;padding:0 18px;border:0;border-radius:10px;background:#fff;color:#111;font:600 16px "Noto Sans KR",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}.mi2 button:focus-visible{outline:2px solid #FA4515;outline-offset:3px}
 #ct.swap{animation:swap .34s cubic-bezier(.2,.8,.2,1)}
 @keyframes swap{0%{transform:translateX(0);opacity:1}45%{transform:translateX(-70%);opacity:0}46%{transform:translateX(70%);opacity:0}100%{transform:translateX(0);opacity:1}}
 #ct.glow{animation:glow .5s ease-out}@keyframes glow{0%{box-shadow:0 0 0 2px #FA4515}100%{box-shadow:0 0 0 2px transparent}}
@@ -134,6 +136,8 @@ function prog(d){if(d&&d.total!=null){const L=LB(d);$('#pg').innerHTML=esc(L.pro
 function lock(){$('#pl').setAttribute('aria-disabled',tgt?'false':'true');$('#mi').setAttribute('aria-disabled',tgt&&tgt.qty>0?'false':'true')}
 function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){const done=d.stock!=null&&d.qty===d.stock,over=d.stock!=null&&d.qty>d.stock;c.className=(done?'ok':over?'over':'')+(how==='swap'?' swap':'');
  const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>'}
+ else if(d&&d.state==='miss'&&d.code&&d.add){const a=d.add;c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(a.name)+'</div><div class="sb">'+esc(a.sub)+'</div><div class="mi2"><span class="k">전산 재고<b>'+esc(a.stock)+'</b></span>'+(a.btn?'<button type="button" id="ad">'+esc(a.btn)+'</button>':'<span class="st">'+esc(a.done||'')+'</span>')+'</div>';
+  const ab=$('#ad');if(ab)ab.onclick=()=>{tap();const k=d.code;stop();send({t:'cam-force',code:k})}}
  else if(d&&d.state==='miss'&&d.code&&d.lb){const L=LB(d);c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.msg||L.miss)+'</div><div class="sb">넣지 않았어요 · 다른 상품을 찍어 주세요</div>'}
  else{c.className='empty';c.innerHTML='<div class="no">Ready</div><div class="nm" style="color:#C9CBCF">스캔한 상품이 여기에 보여요</div><div class="sb">'+(d&&d.left?'남은 상품 '+esc(d.left)+'개'+(d.leftName?' · '+esc(d.leftName)+(d.left>1?' 외 '+(d.left-1):''):''):(d&&d.total?esc(LB(d).all):''))+(d&&d.msg?'<br>'+esc(d.msg):'')+'</div>'}};
  if(how==='swap'){c.classList.remove('swap');void c.offsetWidth;c.classList.add('swap');setTimeout(paint,150);setTimeout(()=>c.classList.remove('swap'),360)}else paint()}
@@ -211,7 +215,8 @@ function info(d){d=d||{};prog(d);const p=pend;
  if(p.kind==='scan'){
   if(d.r==='add'&&d.state==='ok'){const sw=tgt&&tgt.code!==d.code;const first=!tgt;tgt=d;cur=d;card(d,sw?'swap':null);badge(d.code);
    $('#cx').className='ok';(FX()==='shake'?(sw||setTimeout(()=>re($('#ct'),'wig2'),0)):re($('#cx'),'flash'));setTimeout(()=>{num(over(d)?'ov':'up');(FX()==='shake'||re($('#pl'),'pulse'))},sw?300:30);snd(d,1);if(first||sw)flash('#2E6B47')}
-  else if(d.state==='miss'){fail(LB(d).miss+' · '+(p.code||''));if(d.lb){tgt=null;cur=d;card(d)}}
+  else if(d.state==='miss'&&d.add){tgt=null;cur=d;card(d);fail(LB(d).miss+' · '+(p.code||''))}
+  else if(d.state==='miss'){fail(LB(d).miss+' · '+(p.code||''));if(d.lb){tgt=null;cur=d;card(d)}else if(!tgt)card(d)}
   else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
