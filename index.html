@@ -52,6 +52,13 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 #ct{position:absolute;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:3;background:rgba(30,31,34,.96);border:1px solid #2A2B2F;border-radius:14px;padding:12px 14px;transition:border-color .2s}
 #ct.empty{background:rgba(30,31,34,.72);border-style:dashed;border-color:#3A3C41}
 #ct.miss{border-color:#FA4515}#ct.ok{border-color:#2E6B47}#ct.over{border-color:#FA4515}
+#cam.scanning #ct{opacity:.5}
+#ct.fail{border:2px solid #FA4515;background:#3A1409}#ct.fail .no{font:500 13px/1.3 "Noto Sans KR",sans-serif;color:#FFB59E;text-transform:none;letter-spacing:0}#ct.fail .nm{font-size:20px;font-weight:700}#ct.fail .sb{font-size:14px;color:#FFD9CC}#ct .pv{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.16);font:400 12.5px/1.4 "Noto Sans KR",sans-serif;color:#C9A498}
+#ct.ask{border:2px solid #E0A526;background:#2B2108}#ct.ask .no{font:500 13px/1.3 "Noto Sans KR",sans-serif;color:#F0CF82;text-transform:none;letter-spacing:0}
+#ct .wh{font:400 13px/1.45 "Noto Sans KR",sans-serif;color:#C9CBCF;margin-left:12px}#ct .cn.w{align-items:center;justify-content:flex-start}#ct .cn.w .st{margin-left:auto;white-space:nowrap;background:#4A3A0F;color:#F5D58A}
+#dp{position:absolute;inset:0;z-index:12;background:rgba(8,9,11,.5);display:none;align-items:flex-end;cursor:default}#dp.on{display:flex}#dp>div{width:100%;max-width:520px;margin:0 auto;box-sizing:border-box;background:#fff;color:#15171A;border-radius:18px 18px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));font:400 15px/1.45 "Noto Sans KR",sans-serif;animation:dpi .22s cubic-bezier(.2,.8,.2,1)}@keyframes dpi{from{transform:translateY(40px)}}
+#dp h3{font:700 21px/1.35 "Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 2px}#dp .s{color:#575D67}#dp .w{display:flex;align-items:center;gap:12px;background:#F3F4F6;border-radius:12px;padding:13px 14px;margin:14px 0}#dp .w i{flex:none;width:42px;height:42px;border-radius:50%;background:#DFE3E8;display:grid;place-items:center;font-style:normal;font-weight:600}#dp .w b{display:block;font-size:16px;font-weight:600}#dp .w em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:600;background:#FFF1CC;color:#7A5200;padding:3px 8px;border-radius:4px;white-space:nowrap}
+#dp button{display:block;width:100%;height:56px;box-sizing:border-box;border-radius:12px;border:1px solid #B9BEC6;background:#fff;color:#15171A;font:600 16.5px "Noto Sans KR",sans-serif;margin-top:9px;cursor:pointer}#dp button.k{background:#111;color:#fff;border-color:#111}
 #ct .no{font:400 10px/1 Archivo,sans-serif;color:#9B9FA6;letter-spacing:.05em;text-transform:uppercase}
 #ct .nm{font:500 16px/1.3 "Noto Sans KR",sans-serif;margin:6px 0 2px}
 #ct .sb{font:400 12px/1.4 "Noto Sans KR",sans-serif;color:#9B9FA6}
@@ -101,12 +108,13 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 <div id="bot"></div>
 <button id="mi" class="sb2" type="button" aria-label="수량 1 내리기" aria-disabled="true">−1</button>
 <button id="shot" type="button" aria-label="바코드 스캔"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M4 12h16"/></svg></span></button>
-<button id="pl" class="sb2" type="button" aria-label="같은 상품 수량 1 올리기" aria-disabled="true">+1</button></div>
+<button id="pl" class="sb2" type="button" aria-label="같은 상품 수량 1 올리기" aria-disabled="true">+1</button><div id="dp" role="dialog" aria-modal="true" aria-label="다른 직원이 센 상품"></div></div>
 <script>
 (function(){
 const $=q=>document.querySelector(q),okOrigin=o=>/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o);
 let src=null,org='*',st=null,timer=null,det=null,busy=false,cur={},tgt=null,pend=null,seq=0,scanEnd=0,hist=false,hideT=0;
 /* 카메라 상태: 트랙·지원 기능·조명·노출 보정·마지막 화면 측정값 */
+let DP=null,FL=0,PV=null,rd=null;/* FL: 마지막 스캔이 실패(다시 찍을 때까지 빨갛게), PV: 바로 앞에 센 상품, rd: 처음 읽은 번호 */
 let trk=null,caps={},torchOn=false,expNow=0,expT=0,fr=0,stat=null,devId=null,zr=null,zh=null;
 const send=m=>{try{src&&src.postMessage(Object.assign({pps:1},m),org)}catch(e){}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -120,7 +128,7 @@ let AC=null;const actx=()=>{try{if(AC&&AC.state==='closed')AC=null;if(!AC){const
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC){const a=AC;const r=a.resume();r&&r.catch&&r.catch(()=>{});setTimeout(()=>{if(a.state!=='running'&&AC===a){try{a.close()}catch(e){}AC=null}},400)}});
 const tone=(sq,vol)=>{const c=actx();if(!c)return;if(c.state!=='running'){const r=c.resume();if(r&&r.then){r.then(()=>tone0(c,sq,vol)).catch(()=>{});return}}tone0(c,sq,vol)};
 const tone0=(c,sq,vol)=>{let t=c.currentTime+.01;sq.forEach(([f,d,gap])=>{try{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.06,t+.005);g.gain.setValueAtTime(vol||.06,t+d-.012);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}catch(e){}t+=d+(gap||0)})};
-const SND={scan:()=>tone([[2700,.08]],.12),add:()=>tone([[1400,.06]],.12),full:()=>tone([[1400,.07,.04],[1900,.1]],.12),over:()=>tone([[2700,.08,.05],[2700,.08]],.12),/* 수량은 올라갔지만 전산 재고보다 많음: 찍힌 소리 두 번 */bad:()=>tone([[520,.16,.03],[390,.16,.03],[260,.34]],.24),/* 수량이 안 올라감: 낮게 떨어지는 긴 소리 */dec:()=>tone([[700,.07]],.12)};
+const SND={scan:()=>tone([[2700,.08]],.12),add:()=>tone([[1400,.06]],.12),full:()=>tone([[1400,.07,.04],[1900,.1]],.12),over:()=>tone([[2700,.08,.05],[2700,.08]],.12),/* 수량은 올라갔지만 전산 재고보다 많음: 찍힌 소리 두 번 */bad:()=>tone([[520,.16,.03],[390,.16,.03],[260,.34]],.24),/* 수량이 안 올라감: 낮게 떨어지는 긴 소리 */dec:()=>tone([[700,.07]],.12),ask:()=>tone([[620,.13,.06],[620,.22]],.2)};/* ask: 다른 직원이 센 상품이라 먼저 물어봄 (아직 안 올라감) */
 /* 아이폰 무음 스위치가 켜져 있어도 소리가 나도록: 카메라를 여는 동안만 오디오를 '재생' 모드로 */
 let SIL=null;const silWav=()=>{const n=800,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
 const sessOn=()=>{try{if(navigator.audioSession){navigator.audioSession.type='playback';return}}catch(e){}try{if(!IOS)return;if(!SIL){SIL=new Audio(silWav());SIL.loop=true;SIL.setAttribute('playsinline','');SIL.volume=.01}if(SIL.paused)SIL.play().catch(()=>{})}catch(e){}};
@@ -129,13 +137,17 @@ const unlock=()=>{const c=actx();if(!c)return;try{if($('#cam').classList.contain
 ['pointerdown','touchstart','touchend','click'].forEach(ev=>addEventListener(ev,unlock,{passive:true,capture:true}));
 const re=(el,c)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 function flash(color){const f=$('#fl');f.style.background=color;re(f,'go')}
-function badge(text,miss){const cx=$('#cxc');cx.textContent=text;cx.className='on'+(miss?' miss':'');clearTimeout(hideT);if(miss)hideT=setTimeout(()=>{if(tgt){cx.textContent=tgt.code;cx.className='on'}else cx.className=''},1600)}
+function badge(text,miss){const cx=$('#cxc');cx.textContent=text;cx.className='on'+(miss?' miss':'');clearTimeout(hideT);if(miss&&!FL)hideT=setTimeout(()=>{if(tgt){cx.textContent=tgt.code;cx.className='on'}else cx.className=''},1600)}
 /* 화면이 보낸 이름표(lb)가 있으면 그 말을 쓴다(입고 · 반품). 없으면 재고조사 문구 */
 const LB=d=>Object.assign({prog:'실사',of:'재고',count:'세는 중',full:'재고 수량과 같아요',over:'수량 초과 주의',all:'모든 상품을 셌어요',miss:'리스트에 없는 상품'},(d&&d.lb)||{});
 function prog(d){if(d&&d.total!=null){const L=LB(d);$('#pg').innerHTML=esc(L.prog)+' <b>'+esc(d.done)+'</b> / '+esc(d.total)}}
-function lock(){$('#pl').setAttribute('aria-disabled',tgt?'false':'true');$('#mi').setAttribute('aria-disabled',tgt&&tgt.qty>0?'false':'true')}
+function lock(){$('#pl').setAttribute('aria-disabled',tgt?'false':'true');$('#mi').setAttribute('aria-disabled',tgt&&my(tgt)>0?'false':'true')}
+/* 내가 센 수량: 다른 직원과 같이 센 상품은 합계(qty)와 따로 옴 */
+const my=d=>d.with?d.mine:d.qty;
 function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){const done=d.stock!=null&&d.qty===d.stock,over=d.stock!=null&&d.qty>d.stock;c.className=(done?'ok':over?'over':'')+(how==='swap'?' swap':'');
- const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div><div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>'}
+ const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div>'+(d.with?'<div class="cn w"><div class="q"><span>'+esc(d.mine)+'</span></div><div class="wh">내가 센 수량<br>'+esc(d.with)+' · 합계 '+esc(d.qty)+(d.stock!=null?' / 재고 '+esc(d.stock):'')+'</div><span class="st">'+esc(over?L.over:'함께 세는 중')+'</span></div>':'<div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>')}
+ else if(d&&d.state==='ask'){c.className='ask';c.innerHTML='<div class="no">아직 수량이 안 올라갔어요</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div>'}
+ else if(d&&d.state==='fail'){c.className='fail';c.innerHTML='<div class="no">'+esc(d.t)+'</div><div class="nm">수량이 안 올라갔어요</div><div class="sb">'+esc(d.why)+'</div>'+(PV?'<div class="pv">이전 상품 · '+esc(PV.name)+' · '+esc(my(PV))+'개</div>':'')}
  else if(d&&d.state==='miss'&&d.code&&d.add){const a=d.add;c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(a.name)+'</div><div class="sb">'+esc(a.sub)+'</div><div class="mi2"><span class="k">전산 재고<b>'+esc(a.stock)+'</b></span>'+(a.btn?'<button type="button" id="ad">'+esc(a.btn)+'</button>':'<span class="st">'+esc(a.done||'')+'</span>')+'</div>';
   const ab=$('#ad');if(ab)ab.onclick=()=>{tap();const k=d.code;stop();send({t:'cam-force',code:k})}}
  else if(d&&d.state==='miss'&&d.code&&d.lb){const L=LB(d);c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.msg||L.miss)+'</div><div class="sb">넣지 않았어요 · 다른 상품을 찍어 주세요</div>'}
@@ -144,16 +156,34 @@ function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){con
 function num(cls){const n=$('#ct .q span');if(n)re(n,cls)}
 function fly(btn,t){const ph=$('#cam').getBoundingClientRect(),r=btn.getBoundingClientRect(),n=$('#ct .q span');if(!n)return;const q=n.getBoundingClientRect(),f=document.createElement('div');f.className='fly'+(t[0]!=='+'?' m':'');f.textContent=t;
  f.style.left=(r.left-ph.left+r.width/2-14)+'px';f.style.top=(r.top-ph.top+r.height/2-12)+'px';f.style.setProperty('--dx',(q.left-r.left-r.width/2+14)+'px');f.style.setProperty('--dy',(q.top-r.top-r.height/2+8)+'px');$('#cam').appendChild(f);setTimeout(()=>f.remove(),480)}
-function fail(t){$('#cx').className='bad';re($('#ct'),'sh');badge(t,1);SND.bad();vib([220,80,220]);setTimeout(()=>{if($('#cx').className==='bad')$('#cx').className=tgt?'ok':''},700)}
+/* 스캔 실패: 앞 상품을 지우고 빨간 화면을 다시 찍을 때까지 그대로 둔다 (+1도 잠금) */
+function failS(ti,why){FL=1;tgt=null;Q.length=0;$('#cam').classList.add('ng');card({state:'fail',t:ti,why});lock();fail(ti);$('#hint').textContent='화면을 탭해서 다시 스캔해 주세요'}
+/* 다른 직원이 이미 셌거나 담당인 상품: 수량을 올리지 않고 먼저 물어봄 */
+function askS(d,code){const u=d.dup;unfail();tgt=null;Q.length=0;DP={code};card(Object.assign({},d,{state:'ask'}));lock();badge('아직 안 올라감',1);$('#cx').className='';SND.ask();vib([60,60,120]);
+ $('#dp').innerHTML='<div><h3>'+esc(u.t)+'</h3><div class="s">'+esc(d.name)+' · '+esc(d.sub)+'</div><div class="w"><i>'+esc(String(u.who).slice(0,1))+'</i><div><b>'+esc(u.who)+'</b><span class="s">'+esc(u.w)+'</span></div>'+(u.tag?'<em>'+esc(u.tag)+'</em>':'')+'</div><button type="button" class="k" id="dn">안 셀게요</button><button type="button" id="dy">'+esc(u.b)+'</button></div>';
+ $('#dp').classList.add('on');$('#dn').onclick=()=>{tap();askX();card(Object.assign({},cur,{state:'idle',code:''}));$('#hint').textContent='화면을 탭하면 스캔해요'};$('#dy').onclick=()=>{tap();actx();const c=DP&&DP.code;askX();if(c)req('scan',{t:'cam-scan',code:c,v:2,ok:1})}}
+function askX(){DP=null;$('#dp').classList.remove('on');$('#dp').innerHTML='';clearTimeout(hideT);$('#cxc').className=''}
+function unfail(){FL=0;$('#cam').classList.remove('ng')}
+function fail(t){$('#cx').className='bad';re($('#ct'),'sh');badge(t,1);SND.bad();vib([220,80,220]);setTimeout(()=>{if($('#cx').className==='bad'&&!FL)$('#cx').className=tgt?'ok':''},700)}
 /* 인식은 화면을 탭한 뒤 3초 동안만 (어두운 곳·반사가 있을 때 여러 방법으로 번갈아 시도) */
 function scanStop(){$('#cam').classList.remove('scanning');clearInterval(timer);timer=null}
-function scan(){if(timer||pend)return;$('#hint').textContent='화면을 탭하면 스캔해요';$('#hint').classList.add('mini');$('#cx').className='';$('#cam').classList.add('scanning');scanEnd=Date.now()+3000;fr=0;stat=null;timer=setInterval(loop,80);loop()}
-async function loop(){if(Date.now()>scanEnd){scanStop();fail(why());return}const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';fr++;
- if(det){const r=await det.detect(v);if(r[0])val=r[0].rawValue;
+function scan(){if(timer||pend||DP)return;FL&&unfail();rd=null;bl=0;foc=0;scT=Date.now();$('#cxc').className='';$('#hint').textContent='화면을 탭하면 스캔해요';$('#hint').classList.add('mini');$('#cx').className='';$('#cam').classList.add('scanning');scanEnd=Date.now()+3000;fr=0;stat=null;timer=setInterval(loop,80);loop()}
+/* 네모 칸 안에서 가장 가운데 있는 바코드 (안드로이드는 화면 전체에서 찾으므로 칸 밖은 버림) */
+function inBox(r,v){const[x,y,w,h]=roi(v);let b='',m=1e9;(r||[]).forEach(o=>{const q=o.boundingBox;if(!q||!q.width){if(r.length===1)b=o.rawValue;return}const cx=q.x+q.width/2,cy=q.y+q.height/2;if(cx<x||cx>x+w||cy<y||cy>y+h)return;const e=Math.hypot(cx-x-w/2,cy-y-h/2);if(e<m){m=e;b=o.rawValue}});return b}
+const ean=c=>{if(!/^\d{13}$/.test(c))return false;let t=0;for(let i=0;i<13;i++)t+=c[i]*(i%2?3:1);return t%10===0};
+/* 흐릴 때 잘못 읽은 번호를 막음: 13자리는 2번, 그 밖의 번호는 3번 같은 값이 나와야 인정 */
+function sure(c){if(!rd||rd.c!==c){rd={c,n:1};scanEnd=Math.max(scanEnd,Math.min(scT+3800,Date.now()+500));return false}rd.n++;return rd.n>=(ean(c)?2:3)}
+/* 흐리면 안내하고, 되는 휴대폰은 네모 칸에 초점을 다시 맞춤 (한 번 스캔에 한 번) */
+let bl=0,foc=0,scT=0;
+function blurry(){const t=stat;if(!t||t.hi-t.lo<60||t.edge>=.38){bl=0;return}if(++bl<3||Date.now()-scT<350)return;$('#hint').textContent='흐려요 · 한 뼘 떨어져서 잠깐 멈춰 주세요';refocus()}
+function refocus(){if(foc||!trk||!(caps.focusMode&&caps.focusMode.includes&&caps.focusMode.includes('single-shot')))return;foc=1;const v=$('#cv'),[x,y,w,h]=roi(v),o={focusMode:'single-shot'},sc=navigator.mediaDevices.getSupportedConstraints?navigator.mediaDevices.getSupportedConstraints():{};if(sc.pointsOfInterest)o.pointsOfInterest=[{x:(x+w/2)/v.videoWidth,y:(y+h/2)/v.videoHeight}];
+ const k=trk;apply(o);setTimeout(()=>{if(trk===k&&caps.focusMode.includes('continuous'))apply({focusMode:'continuous'})},1500)}
+async function loop(){if(Date.now()>scanEnd){scanStop();failS('인식 안 됨',why().replace(/^인식 실패 · /,''));return}const v=$('#cv');if(busy||!v||v.readyState<2)return;busy=true;try{let val='';fr++;
+ if(det){val=inBox(await det.detect(v),v);
   if(!val&&fr%2===0){const g=grab(v);if(g){stat=g.st;const r2=await det.detect(fr%4===0?boost(g):local(g));if(r2[0])val=r2[0].rawValue}}}
  else if(window.ZXing){const g=grab(v);if(g){stat=g.st;const m=fr%3;val=zxd(m===0?g.c:m===1?boost(g):local(g),m===1)}}
- adapt();
- if(val&&timer){scanStop();req('scan',{t:'cam-scan',code:val})}}catch(e){}busy=false}
+ adapt();if(timer&&!val&&!rd)blurry();
+ if(val&&timer&&sure(val)){scanStop();req('scan',{t:'cam-scan',code:val,v:2})}}catch(e){}busy=false}
 /* 바코드 박스(#cx)가 실제 영상의 어디에 해당하는지 계산 (object-fit:cover 보정) — 위아래로 넉넉히 */
 function roi(v){const vw=v.videoWidth,vh=v.videoHeight,R=$('#cam').getBoundingClientRect(),B=$('#cx').getBoundingClientRect(),k=Math.max(R.width/vw,R.height/vh),ox=(R.width-vw*k)/2,oy=(R.height-vh*k)/2;
  let w=B.width/k,h=B.height/k,x=(B.left-R.left-ox)/k-w*.06,y=(B.top-R.top-oy)/k-h*.6;w*=1.12;h*=2.2;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);return[x|0,y|0,w|0,h|0]}
@@ -197,7 +227,7 @@ function torch(on){torchOn=!!on;apply({torch:torchOn});torchUI()}
 /* 카메라를 켠 뒤: 연속 초점·노출·화이트밸런스, 약간의 확대(작은 바코드·초점 거리), 조명 버튼 */
 function tune(){trk=st&&st.getVideoTracks()[0];caps={};try{caps=trk.getCapabilities?trk.getCapabilities():{}}catch(e){}const o={},has=(k,m)=>caps[k]&&caps[k].includes&&caps[k].includes(m);
  if(has('focusMode','continuous'))o.focusMode='continuous';if(has('exposureMode','continuous'))o.exposureMode='continuous';if(has('whiteBalanceMode','continuous'))o.whiteBalanceMode='continuous';
- if(caps.zoom&&caps.zoom.max>=1.5)o.zoom=Math.max(caps.zoom.min||1,Math.min(caps.zoom.max,1.5));if(caps.exposureCompensation)o.exposureCompensation=0;expNow=0;
+ if(caps.zoom&&caps.zoom.max>=1.5)o.zoom=Math.max(caps.zoom.min||1,Math.min(caps.zoom.max,IOS?2:1.5));if(caps.exposureCompensation)o.exposureCompensation=0;expNow=0;
  apply(o);torchOn=false;$('#tr').classList.toggle('can',!!caps.torch);torchUI()}
 /* 아이폰 Pro: '듀얼 와이드·트리플' 카메라를 쓰면 가까이 댈 때 접사 렌즈로 자동 전환되어 초점이 잘 맞음 */
 async function pickIOS(){if(!IOS||devId!==null)return devId;devId='';try{const ds=await navigator.mediaDevices.enumerateDevices(),m=ds.find(d=>d.kind==='videoinput'&&/(트리플|듀얼 와이드|triple|dual wide)/i.test(d.label));if(m)devId=m.deviceId}catch(e){}return devId}
@@ -207,31 +237,32 @@ async function openCam(){/* 가로·세로 모두 1920을 '이상적인 값'으�
  let s=await try1(Object.assign({facingMode:{ideal:'environment'}},base));
  if(s&&IOS){const id=await pickIOS();if(id&&s.getVideoTracks()[0].getSettings().deviceId!==id){const s2=await try1(Object.assign({deviceId:{exact:id}},base));if(s2){s.getTracks().forEach(t=>t.stop());s=s2}}}
  return s||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
-const Q=[];function drain(){if(pend||!Q.length||!tgt)return;const k=Q.shift();if(k==='dec'&&!(tgt.qty>0)){Q.length=0;return}req(k,{t:k==='hit'?'cam-hit':'cam-dec',code:tgt.code})}
-function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;Q.length=0;fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
+const Q=[];function drain(){if(pend||!Q.length||!tgt)return;const k=Q.shift();if(k==='dec'&&!(my(tgt)>0)){Q.length=0;return}req(k,{t:k==='hit'?'cam-hit':'cam-dec',code:tgt.code})}
+function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;Q.length=0;kind==='scan'?failS('응답 없음','인터넷 연결을 확인하고 다시 스캔해 주세요'):fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
 function info(d){d=d||{};prog(d);const p=pend;
- if(!p||d.seq!==p.seq){ if(!p){cur=d;if(!tgt)card(d)} return}
+ if(!p||d.seq!==p.seq){ if(!p){cur=d;if(!tgt&&!FL)card(d)} return}
  pend=null;
  if(p.kind==='scan'){
-  if(d.r==='add'&&d.state==='ok'){const sw=tgt&&tgt.code!==d.code;const first=!tgt;tgt=d;cur=d;card(d,sw?'swap':null);badge(d.code);
+  if(d.r==='add'&&d.state==='ok'){const sw=tgt&&tgt.code!==d.code;const first=!tgt;unfail();tgt=PV=d;cur=d;card(d,sw?'swap':null);badge(d.code);
    $('#cx').className='ok';(FX()==='shake'?(sw||setTimeout(()=>re($('#ct'),'wig2'),0)):re($('#cx'),'flash'));setTimeout(()=>{num(over(d)?'ov':'up');(FX()==='shake'||re($('#pl'),'pulse'))},sw?300:30);snd(d,1);if(first||sw)flash('#2E6B47')}
-  else if(d.state==='miss'&&d.add){tgt=null;cur=d;card(d);fail(LB(d).miss+' · '+(p.code||''))}
-  else if(d.state==='miss'){fail(LB(d).miss+' · '+(p.code||''));if(d.lb){tgt=null;cur=d;card(d)}else if(!tgt)card(d)}
-  else fail(d.msg||'수량을 올리지 못했어요')}
- else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
- else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
+  else if(d.r==='dup'&&d.dup){cur=d;askS(d,p.code)}
+  else if(d.state==='miss'&&d.add){FL=1;tgt=null;cur=d;card(d);fail(LB(d).miss+' · 수량이 안 올라갔어요')}
+  else if(d.state==='miss'){if(d.lb){FL=1;fail(LB(d).miss+' · '+(p.code||''));tgt=null;cur=d;card(d)}else{cur=d;failS(LB(d).miss,'찍은 번호 '+(p.code||''))}}
+  else{cur=d;failS('수량을 올리지 못함',d.msg||'다시 스캔해 주세요')}}
+ else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=PV=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
+ else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=PV=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
  lock();setTimeout(drain,0)}
 const FX=()=>document.documentElement.dataset.fx||'shake';
 const over=d=>d.stock!=null&&d.qty>d.stock;
 function snd(d,scan){if(over(d)){SND.over();vib([18,40,18])}else if(d.stock!=null&&d.qty===d.stock){SND.full();vib([18,40,18,40,18])}else{scan?SND.scan():SND.add();vib(18)}}
 function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function start(){actx();sessOn();$('#cam').classList.add('on');tgt=null;cur={};pend=null;$('#hint').textContent='바코드를 박스에 맞추고 화면을 탭하세요';$('#hint').classList.remove('mini');$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
+async function start(){actx();sessOn();$('#cam').classList.add('on');askX();unfail();PV=null;tgt=null;cur={};pend=null;$('#hint').textContent='바코드를 박스에 맞추고 화면을 탭하세요';$('#hint').classList.remove('mini');$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
  if(!hist){try{history.pushState({cam:1},'');hist=true}catch(e){}}
  try{st=await openCam();const v=$('#cv');v.srcObject=st;await v.play();tune();
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
   if(!det){try{await zx()}catch(e){card(Object.assign({},cur,{state:'idle',msg:'바코드 인식 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'}))}}}
  catch(e){card(Object.assign({},cur,{state:'idle',msg:'카메라를 켤 수 없어요('+(e.name||'오류')+'). 설정에서 카메라 권한을 허용해 주세요'}))}}
-function stop(fromPop){if(!$('#cam').classList.contains('on'))return;scanStop();try{torchOn&&torch(false)}catch(e){}try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;trk=null;caps={};torchOn=false;$('#tr').classList.remove('can');$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
+function stop(fromPop){if(!$('#cam').classList.contains('on'))return;askX();scanStop();try{torchOn&&torch(false)}catch(e){}try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}st=null;trk=null;caps={};torchOn=false;$('#tr').classList.remove('can');$('#cam').classList.remove('on');sessOff();send({t:'cam-close'});
  if(hist&&!fromPop){hist=false;try{history.back()}catch(e){}}else hist=false}
 addEventListener('popstate',()=>{if($('#cam').classList.contains('on'))stop(true)});
 /* 앱 설치: 로그인 화면의 '앱 소개 카드'가 물어보면 앱으로 열렸는지 · 설치 창을 띄울 수 있는지 알려 주고, 누르면 설치 창을 띄움 */
@@ -250,9 +281,9 @@ addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin)
 $('#cc').onclick=()=>stop();
 $('#tr').onclick=()=>{tap();torch(!torchOn);$('#hint').textContent=torchOn?'조명을 켰어요 · 화면을 탭하면 스캔해요':'화면을 탭하면 스캔해요'};
 $('#shot').onclick=()=>{tap();actx();scan()};
-$('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
+$('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top,#dp'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
 $('#pl').onclick=()=>{tap();actx();if(!tgt){fail('먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('hit');return}req('hit',{t:'cam-hit',code:tgt.code})};
-$('#mi').onclick=()=>{tap();actx();if(!tgt||!(tgt.qty>0)){fail(tgt?'이미 0개예요':'먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('dec');return}req('dec',{t:'cam-dec',code:tgt.code})};
+$('#mi').onclick=()=>{tap();actx();if(!tgt||!(my(tgt)>0)){fail(tgt?'이미 0개예요':'먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('dec');return}req('dec',{t:'cam-dec',code:tgt.code})};
 })();
 </script>
 </body>
