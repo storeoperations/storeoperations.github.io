@@ -56,6 +56,9 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 #ct.fail{border:2px solid #FA4515;background:#3A1409}#ct.fail .no{font:500 13px/1.3 "Noto Sans KR",sans-serif;color:#FFB59E;text-transform:none;letter-spacing:0}#ct.fail .nm{font-size:20px;font-weight:700}#ct.fail .sb{font-size:14px;color:#FFD9CC}#ct .pv{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.16);font:400 12.5px/1.4 "Noto Sans KR",sans-serif;color:#C9A498}
 #ct.ask{border:2px solid #E0A526;background:#2B2108}#ct.ask .no{font:500 13px/1.3 "Noto Sans KR",sans-serif;color:#F0CF82;text-transform:none;letter-spacing:0}
 #ct .wh{font:400 13px/1.45 "Noto Sans KR",sans-serif;color:#C9CBCF;margin-left:12px}#ct .cn.w{align-items:center;justify-content:flex-start}#ct .cn.w .st{margin-left:auto;white-space:nowrap;background:#4A3A0F;color:#F5D58A}
+/* 재조사 목록 (카메라 위) */
+#rl{position:absolute;left:0;right:0;top:calc(60px + env(safe-area-inset-top));z-index:3;display:none;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none;cursor:default}#rl::-webkit-scrollbar{display:none}#cam.rl #rl{display:flex}#cam.rl #ct{top:calc(124px + env(safe-area-inset-top))}
+#rl div{flex:none;box-sizing:border-box;width:158px;height:54px;padding:8px 10px;border:1px solid #4A4C52;background:rgba(30,31,34,.96);border-radius:10px;font:400 12.5px/1.45 "Noto Sans KR",sans-serif;color:#B9BDC4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rl b{display:block;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rl .ok{border-color:#2E6B47;background:#16301F;color:#86D3A5}#rl .on{border-color:#FA4515}
 #dp{position:absolute;inset:0;z-index:12;background:rgba(8,9,11,.5);display:none;align-items:flex-end;cursor:default}#dp.on{display:flex}#dp>div{width:100%;max-width:520px;margin:0 auto;box-sizing:border-box;background:#fff;color:#15171A;border-radius:18px 18px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));font:400 15px/1.45 "Noto Sans KR",sans-serif;animation:dpi .22s cubic-bezier(.2,.8,.2,1)}@keyframes dpi{from{transform:translateY(40px)}}
 #dp h3{font:700 21px/1.35 "Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 2px}#dp .s{color:#575D67}#dp .w{display:flex;align-items:center;gap:12px;background:#F3F4F6;border-radius:12px;padding:13px 14px;margin:14px 0}#dp .w i{flex:none;width:42px;height:42px;border-radius:50%;background:#DFE3E8;display:grid;place-items:center;font-style:normal;font-weight:600}#dp .w b{display:block;font-size:16px;font-weight:600}#dp .w em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:600;background:#FFF1CC;color:#7A5200;padding:3px 8px;border-radius:4px;white-space:nowrap}
 #dp button{display:block;width:100%;height:56px;box-sizing:border-box;border-radius:12px;border:1px solid #B9BEC6;background:#fff;color:#15171A;font:600 16.5px "Noto Sans KR",sans-serif;margin-top:9px;cursor:pointer}#dp button.k{background:#111;color:#fff;border-color:#111}
@@ -108,7 +111,7 @@ html,body{margin:0;height:100%;background:#121212;font-family:"Archivo","Noto Sa
 <div id="bot"></div>
 <button id="mi" class="sb2" type="button" aria-label="수량 1 내리기" aria-disabled="true">−1</button>
 <button id="shot" type="button" aria-label="바코드 스캔"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M4 12h16"/></svg></span></button>
-<button id="pl" class="sb2" type="button" aria-label="같은 상품 수량 1 올리기" aria-disabled="true">+1</button><div id="dp" role="dialog" aria-modal="true" aria-label="다른 직원이 센 상품"></div></div>
+<button id="pl" class="sb2" type="button" aria-label="같은 상품 수량 1 올리기" aria-disabled="true">+1</button><div id="rl"></div><div id="dp" role="dialog" aria-modal="true" aria-label="다른 직원이 센 상품"></div></div>
 <script>
 (function(){
 const $=q=>document.querySelector(q),okOrigin=o=>/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(o);
@@ -145,7 +148,7 @@ function lock(){$('#pl').setAttribute('aria-disabled',tgt?'false':'true');$('#mi
 /* 내가 센 수량: 다른 직원과 같이 센 상품은 합계(qty)와 따로 옴 */
 const my=d=>d.with?d.mine:d.qty;
 function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){const done=d.stock!=null&&d.qty===d.stock,over=d.stock!=null&&d.qty>d.stock;c.className=(done?'ok':over?'over':'')+(how==='swap'?' swap':'');
- const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div>'+(d.with?'<div class="cn w"><div class="q"><span>'+esc(d.mine)+'</span></div><div class="wh">내가 센 수량<br>'+esc(d.with)+' · 합계 '+esc(d.qty)+(d.stock!=null?' / 재고 '+esc(d.stock):'')+'</div><span class="st">'+esc(over?L.over:'함께 세는 중')+'</span></div>':'<div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>')}
+ const L=LB(d);c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div>'+(d.nt?'<div class="cn w"><div class="q"><span>'+esc(d.qty)+'</span></div><div class="wh">'+d.nt.map(esc).join('<br>')+'</div><span class="st"'+' style="'+(done?'background:rgba(46,107,71,.45);color:#86D3A5':over?'background:#FA4515;color:#fff':'background:#2A2B2F;color:#E6E6E6')+'"'+'>'+esc(done?L.full:over?L.over:L.count)+'</span></div>':d.with?'<div class="cn w"><div class="q"><span>'+esc(d.mine)+'</span></div><div class="wh">내가 센 수량<br>'+esc(d.with)+' · 합계 '+esc(d.qty)+(d.stock!=null?' / 재고 '+esc(d.stock):'')+'</div><span class="st">'+esc(over?L.over:'함께 세는 중')+'</span></div>':'<div class="cn"><div class="q"><span>'+esc(d.qty)+'</span>'+(d.stock!=null?'<small>/ '+esc(L.of)+' '+esc(d.stock)+'</small>':'')+'</div><span class="st">'+esc(done?L.full:over?L.over:L.count)+'</span></div>')}
  else if(d&&d.state==='ask'){c.className='ask';c.innerHTML='<div class="no">아직 수량이 안 올라갔어요</div><div class="nm">'+esc(d.name)+'</div><div class="sb">'+esc(d.sub)+'</div>'}
  else if(d&&d.state==='fail'){c.className='fail';c.innerHTML='<div class="no">'+esc(d.t)+'</div><div class="nm">수량이 안 올라갔어요</div><div class="sb">'+esc(d.why)+'</div>'+(PV?'<div class="pv">이전 상품 · '+esc(PV.name)+' · '+esc(my(PV))+'개</div>':'')}
  else if(d&&d.state==='miss'&&d.code&&d.add){const a=d.add;c.className='miss'+(how==='swap'?' swap':'');c.innerHTML='<div class="no">Scanned · '+esc(d.code)+'</div><div class="nm">'+esc(a.name)+'</div><div class="sb">'+esc(a.sub)+'</div><div class="mi2"><span class="k">전산 재고<b>'+esc(a.stock)+'</b></span>'+(a.btn?'<button type="button" id="ad">'+esc(a.btn)+'</button>':'<span class="st">'+esc(a.done||'')+'</span>')+'</div>';
@@ -156,6 +159,8 @@ function card(d,how){const c=$('#ct');const paint=()=>{if(d&&d.state==='ok'){con
 function num(cls){const n=$('#ct .q span');if(n)re(n,cls)}
 function fly(btn,t){const ph=$('#cam').getBoundingClientRect(),r=btn.getBoundingClientRect(),n=$('#ct .q span');if(!n)return;const q=n.getBoundingClientRect(),f=document.createElement('div');f.className='fly'+(t[0]!=='+'?' m':'');f.textContent=t;
  f.style.left=(r.left-ph.left+r.width/2-14)+'px';f.style.top=(r.top-ph.top+r.height/2-12)+'px';f.style.setProperty('--dx',(q.left-r.left-r.width/2+14)+'px');f.style.setProperty('--dy',(q.top-r.top-r.height/2+8)+'px');$('#cam').appendChild(f);setTimeout(()=>f.remove(),480)}
+/* 재조사: 셀 상품 목록을 위에 보여 주고 지금 찍는 상품을 보이는 곳으로 옮김 */
+function chips(d){if(!d||!d.list)return;const e=$('#rl'),h=d.list.map(x=>'<div class="'+(x.on?'on':x.ok?'ok':'')+'"><b>'+esc(x.n)+'</b>'+esc(x.v)+'</div>').join('');$('#cam').classList.toggle('rl',!!d.list.length);if(e.__h!==h){e.__h=h;e.innerHTML=h}const o=e.querySelector('.on');if(o)e.scrollTo({left:o.offsetLeft-12,behavior:'smooth'})}
 /* 스캔 실패: 앞 상품을 지우고 빨간 화면을 다시 찍을 때까지 그대로 둔다 (+1도 잠금) */
 function failS(ti,why){FL=1;tgt=null;Q.length=0;$('#cam').classList.add('ng');card({state:'fail',t:ti,why});lock();fail(ti);$('#hint').textContent='화면을 탭해서 다시 스캔해 주세요'}
 /* 다른 직원이 이미 셌거나 담당인 상품: 수량을 올리지 않고 먼저 물어봄 */
@@ -239,7 +244,7 @@ async function openCam(){/* 가로·세로 모두 1920을 '이상적인 값'으�
  return s||navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
 const Q=[];function drain(){if(pend||!Q.length||!tgt)return;const k=Q.shift();if(k==='dec'&&!(my(tgt)>0)){Q.length=0;return}req(k,{t:k==='hit'?'cam-hit':'cam-dec',code:tgt.code})}
 function req(kind,m){pend={kind,seq:++seq,code:m.code};m.seq=seq;send(m);setTimeout(()=>{if(pend&&pend.seq===m.seq){pend=null;Q.length=0;kind==='scan'?failS('응답 없음','인터넷 연결을 확인하고 다시 스캔해 주세요'):fail('응답이 없어요 · 다시 시도해 주세요')}},4000)}
-function info(d){d=d||{};prog(d);const p=pend;
+function info(d){d=d||{};prog(d);chips(d);const p=pend;
  if(!p||d.seq!==p.seq){ if(!p){cur=d;if(!tgt&&!FL)card(d)} return}
  pend=null;
  if(p.kind==='scan'){
@@ -247,7 +252,7 @@ function info(d){d=d||{};prog(d);const p=pend;
    $('#cx').className='ok';(FX()==='shake'?(sw||setTimeout(()=>re($('#ct'),'wig2'),0)):re($('#cx'),'flash'));setTimeout(()=>{num(over(d)?'ov':'up');(FX()==='shake'||re($('#pl'),'pulse'))},sw?300:30);snd(d,1);if(first||sw)flash('#2E6B47')}
   else if(d.r==='dup'&&d.dup){cur=d;askS(d,p.code)}
   else if(d.state==='miss'&&d.add){FL=1;tgt=null;cur=d;card(d);fail(LB(d).miss+' · 수량이 안 올라갔어요')}
-  else if(d.state==='miss'){if(d.lb){FL=1;fail(LB(d).miss+' · '+(p.code||''));tgt=null;cur=d;card(d)}else{cur=d;failS(LB(d).miss,'찍은 번호 '+(p.code||''))}}
+  else if(d.state==='miss'){if(d.lb&&!d.fs){FL=1;fail(LB(d).miss+' · '+(p.code||''));tgt=null;cur=d;card(d)}else{cur=d;failS(LB(d).miss,'찍은 번호 '+(p.code||''))}}
   else{cur=d;failS('수량을 올리지 못함',d.msg||'다시 스캔해 주세요')}}
  else if(p.kind==='hit'){if(d.r==='add'&&d.state==='ok'){tgt=PV=d;cur=d;setTimeout(()=>{card(d);num(over(d)?'ov':'up');re($('#ct'),FX()==='shake'?'wig2':'glow')},300);snd(d,0)}else fail(d.msg||'수량을 올리지 못했어요')}
  else if(p.kind==='dec'){if(d.r==='dec'&&d.state==='ok'){tgt=PV=d;cur=d;setTimeout(()=>{card(d);num('dn')},300);SND.dec();vib(20)}else fail(d.msg||'수량을 내리지 못했어요')}
@@ -256,7 +261,7 @@ const FX=()=>document.documentElement.dataset.fx||'shake';
 const over=d=>d.stock!=null&&d.qty>d.stock;
 function snd(d,scan){if(over(d)){SND.over();vib([18,40,18])}else if(d.stock!=null&&d.qty===d.stock){SND.full();vib([18,40,18,40,18])}else{scan?SND.scan():SND.add();vib(18)}}
 function zx(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function start(){actx();sessOn();$('#cam').classList.add('on');askX();unfail();PV=null;tgt=null;cur={};pend=null;$('#hint').textContent='바코드를 박스에 맞추고 화면을 탭하세요';$('#hint').classList.remove('mini');$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
+async function start(){actx();sessOn();$('#cam').classList.add('on');$('#cam').classList.remove('rl');$('#rl').innerHTML=$('#rl').__h='';askX();unfail();PV=null;tgt=null;cur={};pend=null;$('#hint').textContent='바코드를 박스에 맞추고 화면을 탭하세요';$('#hint').classList.remove('mini');$('#cx').className='';$('#cxc').className='';card({state:'idle'});lock();
  if(!hist){try{history.pushState({cam:1},'');hist=true}catch(e){}}
  try{st=await openCam();const v=$('#cv');v.srcObject=st;await v.play();tune();
   if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','upc_e','code_39']})}catch(e){det=null}}
@@ -281,7 +286,7 @@ addEventListener('message',e=>{const d=e.data;if(!d||!d.pps||!okOrigin(e.origin)
 $('#cc').onclick=()=>stop();
 $('#tr').onclick=()=>{tap();torch(!torchOn);$('#hint').textContent=torchOn?'조명을 켰어요 · 화면을 탭하면 스캔해요':'화면을 탭하면 스캔해요'};
 $('#shot').onclick=()=>{tap();actx();scan()};
-$('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top,#dp'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
+$('#cam').addEventListener('click',e=>{if(e.target.closest('button,#ct,#top,#dp,#rl'))return;const r=$('#cam').getBoundingClientRect(),d=document.createElement('div');d.className='rip';d.style.left=(e.clientX-r.left)+'px';d.style.top=(e.clientY-r.top)+'px';$('#cam').appendChild(d);setTimeout(()=>d.remove(),520);tap();actx();scan()});
 $('#pl').onclick=()=>{tap();actx();if(!tgt){fail('먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('hit');return}req('hit',{t:'cam-hit',code:tgt.code})};
 $('#mi').onclick=()=>{tap();actx();if(!tgt||!(my(tgt)>0)){fail(tgt?'이미 0개예요':'먼저 스캔해 주세요');return}if(pend){if(Q.length<30)Q.push('dec');return}req('dec',{t:'cam-dec',code:tgt.code})};
 })();
